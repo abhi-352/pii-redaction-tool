@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PII Redaction Engine - Dashboard</title>
+    <!-- Outfit & Inter Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="glass-bg-glow"></div>
+    <div class="app-container">
+        <!-- Sidebar / Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <i class="fa-solid fa-user-shield logo-icon"></i>
+                <div class="logo-text">
+                    <h1>Document PII Redactor</h1>
+                    <span>Safe Text Anonymization Tool</span>
+                </div>
+            </div>
+            <nav class="tab-navigation">
+                <button class="nav-btn active" data-tab="redactor"><i class="fa-solid fa-file-shield"></i> Redactor</button>
+                <button class="nav-btn" data-tab="evaluation" id="nav-eval-btn"><i class="fa-solid fa-square-poll-vertical"></i> Evaluation Report</button>
+                <button class="nav-btn" data-tab="about"><i class="fa-solid fa-circle-info"></i> About & Tradeoffs</button>
+            </nav>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="app-main">
+            <!-- Redactor Tab -->
+            <section id="tab-redactor" class="tab-content active">
+                <div class="grid-layout">
+                    <!-- Left: Upload & Actions -->
+                    <div class="panel-left">
+                        <div class="card glass upload-card">
+                            <h3><i class="fa-solid fa-file-arrow-up"></i> Upload Document</h3>
+                            <p class="card-desc">Drag & drop your Red Herring Prospectus or ticket log Word file (.docx) below to execute context-aware PII anonymization.</p>
+                            
+                            <div class="drop-zone" id="drop-zone">
+                                <i class="fa-solid fa-cloud-arrow-up drop-icon"></i>
+                                <p class="drop-text-primary">Drag and drop document here</p>
+                                <p class="drop-text-secondary">or click to browse local files</p>
+                                <input type="file" id="file-input" accept=".docx" style="display: none;">
+                            </div>
+
+                            <div class="file-details" id="file-details" style="display: none;">
+                                <div class="file-icon-box">
+                                    <i class="fa-regular fa-file-word file-word-icon"></i>
+                                </div>
+                                <div class="file-info-text">
+                                    <h4 id="file-name">prospectus.docx</h4>
+                                    <span id="file-size">1.8 MB</span>
+                                </div>
+                                <button class="btn-clear" id="btn-clear"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+
+                            <button class="btn-primary" id="btn-redact" disabled>
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Redact PII
+                            </button>
+                        </div>
+
+                        <!-- Processing State (Hidden by default) -->
+                        <div class="card glass processing-card" id="processing-card" style="display: none;">
+                            <div class="spinner-container">
+                                <div class="glow-spinner"></div>
+                                <i class="fa-solid fa-shield-halved spinner-center-icon"></i>
+                            </div>
+                            <h3 class="processing-title">Scanning & Redacting Document...</h3>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar-fill" id="progress-bar-fill"></div>
+                            </div>
+                            <div class="process-steps">
+                                <div class="step-item active" id="step-1"><i class="fa-solid fa-check"></i> Reading docx runs</div>
+                                <div class="step-item" id="step-2"><i class="fa-solid fa-check"></i> Executing spaCy NER</div>
+                                <div class="step-item" id="step-3"><i class="fa-solid fa-check"></i> Compiling fake mappings</div>
+                                <div class="step-item" id="step-4"><i class="fa-solid fa-check"></i> Writing format-preserved file</div>
+                            </div>
+                        </div>
+
+                        <!-- Redaction Complete / Download Card -->
+                        <div class="card glass download-card-success" id="download-card" style="display: none;">
+                            <div class="success-icon-area">
+                                <div class="success-ring animate-pulse">
+                                    <i class="fa-solid fa-circle-check"></i>
+                                </div>
+                            </div>
+                            <h3>Anonymization Successful</h3>
+                            <p>All PII instances identified in paragraphs, tables, headers, and footers have been replaced with consistent, realistic fake alternatives.</p>
+                            <a id="download-link" href="#" class="btn-download animate-bounce">
+                                <i class="fa-solid fa-file-arrow-down"></i> Download Redacted Docx
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Right: Statistics & Preview -->
+                    <div class="panel-right">
+                        <div class="card glass stats-card">
+                            <h3><i class="fa-solid fa-chart-pie"></i> Redaction Statistics</h3>
+                            <p class="card-desc">Count of unique entities detected and redacted per PII category.</p>
+                            
+                            <div class="stats-grid" id="stats-grid">
+                                <div class="stat-box">
+                                    <span class="stat-label">Full Names</span>
+                                    <span class="stat-number" id="stat-names">0</span>
+                                </div>
+                                <div class="stat-box">
+                                    <span class="stat-label">Email Addresses</span>
+                                    <span class="stat-number" id="stat-emails">0</span>
+                                </div>
+                                <div class="stat-box">
+                                    <span class="stat-label">Phone Numbers</span>
+                                    <span class="stat-number" id="stat-phones">0</span>
+                                </div>
+                                <div class="stat-box">
+                                    <span class="stat-label">Companies</span>
+                                    <span class="stat-number" id="stat-companies">0</span>
+                                </div>
+                                <div class="stat-box">
+                                    <span class="stat-label">Addresses</span>
+                                    <span class="stat-number" id="stat-addresses">0</span>
+                                </div>
+                                <div class="stat-box">
+                                    <span class="stat-label">DINs / PANs</span>
+                                    <span class="stat-number" id="stat-din_pan">0</span>
+                                </div>
+                            </div>
+                            
+                            <div class="chart-container" style="position: relative; height:200px; width:100%; margin-top: 20px;">
+                                <canvas id="stats-chart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Interactive Mapping List -->
+                        <div class="card glass mapping-card">
+                            <div class="card-header-flex">
+                                <h3><i class="fa-solid fa-list-check"></i> Redacted Entity Map</h3>
+                                <div class="search-box">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="text" id="mapping-search" placeholder="Search original or fake...">
+                                </div>
+                            </div>
+                            <div class="table-container">
+                                <table class="mapping-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Category</th>
+                                            <th>Original Value (PII)</th>
+                                            <th>Anonymized Value</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="mapping-tbody">
+                                        <tr class="placeholder-row">
+                                            <td colspan="3"><i class="fa-solid fa-inbox"></i> Upload a document to see mapped PII alternatives</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Evaluation Report Tab -->
+            <section id="tab-evaluation" class="tab-content">
+                <div class="card glass full-width-card">
+                    <div class="eval-header">
+                        <h2><i class="fa-solid fa-square-poll-vertical"></i> Verification & Accuracy Report</h2>
+                        <button class="btn-secondary" id="btn-run-eval"><i class="fa-solid fa-arrows-rotate"></i> Run Evaluation</button>
+                    </div>
+                    
+                    <div class="metrics-grid">
+                        <div class="metric-card glass">
+                            <div class="metric-value" id="val-accuracy">0.0%</div>
+                            <div class="metric-label">System Accuracy</div>
+                        </div>
+                        <div class="metric-card glass">
+                            <div class="metric-value" id="val-precision">0.0%</div>
+                            <div class="metric-label">Precision Rate</div>
+                        </div>
+                        <div class="metric-card glass">
+                            <div class="metric-value" id="val-recall">0.0%</div>
+                            <div class="metric-label">Recall Rate</div>
+                        </div>
+                        <div class="metric-card glass">
+                            <div class="metric-value" id="val-f1">0.0000</div>
+                            <div class="metric-label">F1-Score</div>
+                        </div>
+                    </div>
+
+                    <div class="eval-layout">
+                        <!-- Confusion Matrix and Insights -->
+                        <div class="eval-insights">
+                            <div class="glass-subcard">
+                                <h3>Evaluation Methodology</h3>
+                                <p>The model performance is calculated against a labeled ground truth set of <strong>18 highly-sensitive PII nodes</strong> in the Red Herring Prospectus (comprising Table 70, headers, paragraph contact points) along with a synthetic benchmark paragraph designed to test Credit Cards, IP addresses, DOB, and SSN detection capabilities.</p>
+                            </div>
+                            <div class="glass-subcard">
+                                <h3>Terminology</h3>
+                                <ul>
+                                    <li><strong>True Positives (TP)</strong>: PII terms correctly identified and anonymized.</li>
+                                    <li><strong>False Positives (FP)</strong>: Generic words or legal titles mistakenly redacted, causing business process noise.</li>
+                                    <li><strong>False Negatives (FN)</strong>: Crucial PII terms missed by the filters, causing compliance leaks.</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Interactive Verification Table -->
+                        <div class="eval-table-area">
+                            <h3>Evaluation Audit Log</h3>
+                            <div class="table-container eval-log-container">
+                                <table class="eval-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Location</th>
+                                            <th>PII Type</th>
+                                            <th>Ground Truth Value</th>
+                                            <th>Anonymization Status</th>
+                                            <th>Class</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="eval-tbody">
+                                        <tr class="placeholder-row">
+                                            <td colspan="5"><i class="fa-solid fa-circle-question"></i> Click "Run Evaluation" to run benchmark audits</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- About/Tradeoffs Tab -->
+            <section id="tab-about" class="tab-content">
+                <div class="card glass full-width-card info-page">
+                    <h2><i class="fa-solid fa-graduation-cap"></i> Model Architecture & Heuristics</h2>
+                    <p class="intro-p">This section provides background on the redaction tool's strategy, technical stack, trade-offs, and details on how it handles complex document parsing.</p>
+
+                    <div class="info-grid">
+                        <div class="info-column">
+                            <h3><i class="fa-solid fa-gears"></i> Anonymization Pipeline</h3>
+                            <p>The pipeline operates in three distinct phases:</p>
+                            <ol>
+                                <li><strong>Pass 1: Structured Seed Extraction</strong>
+                                    <br>The tool scans document tables looking for designated headers (e.g. "Name", "DIN", "Address"). All content from these cells is compiled into a dynamic seed set. This ensures directors, managers, and corporate contacts are identified with 100% recall.
+                                </li>
+                                <li><strong>Pass 2: Hybrid Detection</strong>
+                                    <br>We merge structured regex patterns (for deterministic types: Emails, IPs, Credit Cards, SSN, PAN, Aadhaar) with a spaCy Natural Language processing model (`PERSON`, `ORG`, `GPE` entities) running on paragraph text blocks.
+                                </li>
+                                <li><strong>Pass 3: Run-Level Formatting Preservation</strong>
+                                    <br>Instead of setting <code>paragraph.text = new_text</code> (which destroys fonts, styles, and alignments in Word), we map the PII offset ranges to individual runs in OpenXML and rewrite only the matching runs, preserving surrounding typography.
+                                </li>
+                            </ol>
+                        </div>
+
+                        <div class="info-column">
+                            <h3><i class="fa-solid fa-scale-balanced"></i> Tradeoffs & Edge Cases</h3>
+                            
+                            <div class="tradeoff-item">
+                                <h4><i class="fa-solid fa-circle-exclamation text-yellow"></i> Precision vs. Recall (Dates of Birth)</h4>
+                                <p><strong>Problem:</strong> Standard date regexes would redact legal prospectus dates (like "December 10, 2025") which are NOT sensitive.</p>
+                                <p><strong>Solution:</strong> The tool uses context boundaries. A date is only redacted as a DOB if the sentence contains words like "birth", "born", or "dob".</p>
+                            </div>
+
+                            <div class="tradeoff-item">
+                                <h4><i class="fa-solid fa-circle-exclamation text-yellow"></i> spaCy NER Limits on Indian Names</h4>
+                                <p><strong>Problem:</strong> Standard models (trained on general web corpora) occasionally miss regional Indian names like "Kushal Hegde" or mistake location markers ("Akurdi", "Chakan") for people.</p>
+                                <p><strong>Solution:</strong> Excluded-word heuristics check all detections against a dictionary of regulatory jargon (e.g., "SEBI", "BRLM", "Fresh Issue"). Combined with structured Table 70 seeds, name recall is boosted to 100%.</p>
+                            </div>
+                            
+                            <div class="tradeoff-item">
+                                <h4><i class="fa-solid fa-circle-exclamation text-yellow"></i> Formatting Splitting</h4>
+                                <p><strong>Problem:</strong> PII entities in Word can span multiple "Runs" if formatting transitions occur mid-word.</p>
+                                <p><strong>Solution:</strong> The custom cross-run substitution algorithm merges overlapping character indexes to delete formatting bounds inside the PII boundaries while leaving adjacent styles unaffected.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Script JS -->
+    <script src="/static/script.js"></script>
+</body>
+</html>

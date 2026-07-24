@@ -1,0 +1,6 @@
+python-docx>=1.2.0
+spacy>=3.8.14
+faker>=40.35.0
+fastapi>=0.139.2
+uvicorn>=0.51.0
+python-multipart>=0.0.32
